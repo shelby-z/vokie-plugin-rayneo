@@ -82,6 +82,18 @@ export class LiteWebSocket extends EventEmitter {
     socket.on("error", (err) => {
       if (!this.closed) this.emit("error", err);
     });
+    socket.on("end", () => {
+      if (!this.closed) {
+        this.closed = true;
+        this.readyState = 3;
+        try {
+          socket.end();
+        } catch {
+          // ignore
+        }
+        this.emit("close", { code: 1006, reason: "" });
+      }
+    });
     socket.on("close", () => {
       if (!this.closed) {
         this.closed = true;

@@ -10,7 +10,9 @@ import { fileURLToPath } from "node:url";
 import { generateSelfSignedCert } from "../worker/cert.mjs";
 import { buildWireManifest, validatePluginConfig, VokiePluginBridge } from "../worker/host-client.mjs";
 import { LanWssServer, SUBPROTOCOL, validateVokieAudioFrame } from "../worker/lan-server.mjs";
+import { RelayLinkClient } from "../worker/relay-client.mjs";
 import { acceptWebSocketUpgrade, connectWebSocket } from "../worker/ws-lite.mjs";
+import { createRelayServer } from "../../vokie-relay/server.mjs";
 
 // Directly import RayNeo rApp protocol.ts using Node 26 native TypeScript support
 import {
@@ -68,7 +70,11 @@ function createFakeHostServer() {
       if (pred()) return Promise.resolve();
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
-          reject(new Error("waitFor timed out"));
+          reject(
+            new Error(
+              `waitFor timed out (receivedText=${JSON.stringify(receivedText.map((m) => `${m.type}:${m.state || m.requestId || m.command || ""}`))}, binary=${receivedBinary.length})`,
+            ),
+          );
         }, timeoutMs);
         waiters.push({ pred, resolve, timer });
       });
@@ -549,5 +555,179 @@ test("8. Persisted TLS certificate & pairToken survive plugin restarts cleanly",
     assert.equal(info2.pairToken, info1.pairToken, "pairToken must persist across restarts");
   } finally {
     fs.rmSync(tmpFile, { force: true });
+  }
+});
+
+test("9. Full end-to-end Public Relay (v2): RayNeo rApp <-> vokie-relay <-> RelayLinkClient <-> Fake Vokie Host", async () => {
+  const relay = createRelayServer({ host: "127.0.0.1", port: 0, relayPath: "/vokie-relay" });
+  const { port: relayPort } = await relay.start();
+  const relayWsUrl = `ws://127.0.0.1:${relayPort}/vokie-relay`;
+
+  const host = createFakeHostServer();
+  const hostWsUrl = await host.start();
+  const manifest = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, "vokie.plugin.json"), "utf8"));
+  const fakeCycler = {
+    async cycle() {
+      return { ok: true, index: 1, total: 2, label: "微信", app: "WeChat" };
+    },
+    async listWindows() {
+      return {
+        ok: true,
+        activeIndex: 0,
+        total: 2,
+        windows: [
+          { hwnd: "201", label: "Antigravity" },
+          { hwnd: "202", label: "微信" },
+        ],
+      };
+    },
+    async activateWindow(hwnd) {
+      return { ok: true, hwnd, label: hwnd === "202" ? "微信" : "Antigravity" };
+    },
+    async dispose() {},
+  };
+
+  const relayClient = new RelayLinkClient({
+    relayUrl: relayWsUrl,
+    persistCredentials: false,
+    postStopEnterGuardMs: 120,
+    focusCycler: fakeCycler,
+  });
+  const bridge = new VokiePluginBridge({
+    wsUrl: hostWsUrl,
+    token: "relay-e2e-host-token",
+    manifest,
+    lanServer: relayClient,
+  });
+
+  try {
+    // Check health endpoint
+    const healthRes = await fetch(`http://127.0.0.1:${relayPort}/vokie-relay/health`);
+    assert.equal(healthRes.status, 200);
+    const healthJson = await healthRes.json();
+    assert.equal(healthJson.ok, true);
+
+    await bridge.connect();
+    await host.waitFor(() => host.receivedText.some((m) => m.type === "plugin_hello"));
+    host.send({ type: "handshake_ok", pluginId: manifest.id, connectionId: "conn-relay" });
+    host.send({ type: "initialize" });
+    await host.waitFor(() => host.receivedText.some((m) => m.type === "initialized"));
+    host.send({ type: "start" });
+    await host.waitFor(() =>
+      host.receivedText.some(
+        (m) => m.type === "state" && m.state === "ready" && m.extensions?.relayConnected === true && m.extensions?.qrPayloadJson,
+      ),
+    );
+
+    const readyStateMsg = [...host.receivedText]
+      .reverse()
+      .find((m) => m.type === "state" && m.extensions?.relayConnected === true);
+    assert.ok(readyStateMsg);
+    const rawQr = JSON.parse(readyStateMsg.extensions.qrPayloadJson);
+    assert.equal(rawQr.v, 2);
+    assert.ok(rawQr.roomId);
+    assert.ok(rawQr.pairToken);
+
+    // Verify RayNeo rApp protocol.ts accepts v2 QR payload over wss:// without certificateSha256
+    const prodQrText = JSON.stringify({ ...rawQr, url: "wss://liuyisync.top/vokie-relay" });
+    const parsedQr = parsePairingPayload(prodQrText);
+    assert.equal(parsedQr.ok, true, "RayNeo rApp must parse v2 relay QR payload without fingerprint");
+    assert.equal(parsedQr.config.roomId, rawQr.roomId);
+    assert.equal(parsedQr.config.certificateSha256, "");
+
+    // Wrong roomSecret must be rejected by relay with 4001
+    const badClient = await connectWebSocket(relayWsUrl, { protocols: [SUBPROTOCOL] });
+    const badClosed = new Promise((resolve) => badClient.once("close", resolve));
+    badClient.sendText(JSON.stringify({ type: "relay_join", roomId: rawQr.roomId, roomSecret: "wrong-secret-123456" }));
+    const badCloseInfo = await badClosed;
+    assert.equal(badCloseInfo.code, 4001);
+
+    // Valid RayNeo glasses client joins relay room
+    const glassesWs = await connectWebSocket(relayWsUrl, { protocols: [SUBPROTOCOL] });
+    const glassesMsgs = [];
+    const glassesWaiters = [];
+    glassesWs.on("message", ({ isBinary, data }) => {
+      if (!isBinary) glassesMsgs.push(JSON.parse(data));
+      for (let i = glassesWaiters.length - 1; i >= 0; i--) {
+        if (glassesWaiters[i].pred()) {
+          const w = glassesWaiters.splice(i, 1)[0];
+          clearTimeout(w.timer);
+          w.resolve();
+        }
+      }
+    });
+    const waitGlasses = (pred, timeoutMs = 4000) => {
+      if (pred()) return Promise.resolve();
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error("waitGlasses timed out")), timeoutMs);
+        glassesWaiters.push({ pred, resolve, timer });
+      });
+    };
+
+    glassesWs.sendText(
+      JSON.stringify({ type: "relay_join", roomId: rawQr.roomId, roomSecret: rawQr.pairToken }),
+    );
+    await waitGlasses(() => glassesMsgs.some((m) => m.type === "relay_joined" && m.peerOnline === true));
+
+    glassesWs.sendText(
+      JSON.stringify({
+        type: "client_hello",
+        v: 1,
+        pairToken: rawQr.pairToken,
+        deviceName: "RayNeo iO Relay Test",
+      }),
+    );
+    await waitGlasses(() => glassesMsgs.some((m) => m.type === "server_welcome" && m.vokieReady === true));
+
+    // Voice session over relay: early audio dropped, accepted audio forwarded
+    glassesWs.sendText(
+      JSON.stringify({ type: "session_start", requestId: "ses-rel-1", mode: "ptt", timestampMs: Date.now() }),
+    );
+    await host.waitFor(() => host.receivedText.some((m) => m.type === "session_start" && m.requestId === "ses-rel-1"));
+
+    const pcm = new Uint8Array(640);
+    glassesWs.sendBinary(encodeVokieAudioFrame("ses-rel-1", 0, pcm));
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(host.receivedBinary.length, 0, "No audio before session_accepted");
+
+    host.send({ type: "session_accepted", requestId: "ses-rel-1", sessionId: "host-rel-1", mode: "ptt" });
+    await waitGlasses(() => glassesMsgs.some((m) => m.type === "session_accepted" && m.requestId === "ses-rel-1"));
+
+    for (let seq = 0; seq < 3; seq++) {
+      glassesWs.sendBinary(encodeVokieAudioFrame("ses-rel-1", seq, pcm));
+    }
+    await host.waitFor(() => host.receivedBinary.length === 3);
+
+    glassesWs.sendText(
+      JSON.stringify({ type: "session_stop", requestId: "ses-rel-1", timestampMs: Date.now(), reason: "device" }),
+    );
+    await host.waitFor(() => host.receivedText.some((m) => m.type === "session_stop" && m.requestId === "ses-rel-1"));
+
+    // Immediate send_enter right after stop -> delayed by guard & deduped
+    glassesWs.sendText(JSON.stringify({ type: "command", command: "send_enter", requestId: "rc1", timestampMs: Date.now() }));
+    glassesWs.sendText(JSON.stringify({ type: "command", command: "send_enter", requestId: "rc2", timestampMs: Date.now() }));
+    await host.waitFor(() => host.receivedText.some((m) => m.type === "command" && m.command === "send_enter"));
+    assert.equal(host.receivedText.filter((m) => m.type === "command" && m.command === "send_enter").length, 1);
+
+    // Window list & activate through relay
+    glassesWs.sendText(JSON.stringify({ type: "list_windows", requestId: "rw-1" }));
+    await waitGlasses(() => glassesMsgs.some((m) => m.type === "windows_list" && m.requestId === "rw-1"));
+    glassesWs.sendText(JSON.stringify({ type: "activate_window", requestId: "ra-1", hwnd: "202" }));
+    await waitGlasses(() => glassesMsgs.some((m) => m.type === "focus_result" && m.requestId === "ra-1" && m.label === "微信"));
+
+    // Abrupt glasses drop mid-session -> relay notifies PC -> PC cancels session on Host
+    glassesWs.sendText(
+      JSON.stringify({ type: "session_start", requestId: "ses-rel-drop", mode: "command", timestampMs: Date.now() }),
+    );
+    await host.waitFor(() => host.receivedText.some((m) => m.type === "session_start" && m.requestId === "ses-rel-drop"));
+    host.send({ type: "session_accepted", requestId: "ses-rel-drop", sessionId: "host-rel-2", mode: "command" });
+    await waitGlasses(() => glassesMsgs.some((m) => m.type === "session_accepted" && m.requestId === "ses-rel-drop"));
+
+    glassesWs.terminate();
+    await host.waitFor(() => host.receivedText.some((m) => m.type === "session_cancel" && m.requestId === "ses-rel-drop"));
+  } finally {
+    await bridge.shutdown();
+    await host.close();
+    await relay.stop();
   }
 });

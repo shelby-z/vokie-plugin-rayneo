@@ -1,13 +1,13 @@
 /**
- * Vokie External-Device Plugin Entrypoint for RayNeo iO Glasses.
- * Communicates with Vokie Host exclusively via VOKIE_PLUGIN_WS_URL + VOKIE_PLUGIN_TOKEN.
+ * Vokie External-Device Plugin Entrypoint for RayNeo iO Glasses (v2.0 Public Relay).
+ * Connects outbound to wss://liuyisync.top/vokie-relay for zero-popup cold glasses launch.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ForegroundFocusCycler } from "./focus-cycler.mjs";
 import { VokiePluginBridge } from "./host-client.mjs";
-import { LanWssServer } from "./lan-server.mjs";
+import { RelayLinkClient } from "./relay-client.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const manifestPath = path.resolve(__dirname, "../vokie.plugin.json");
@@ -26,12 +26,12 @@ async function main() {
 
   const manifest = loadManifest();
   const focusCycler = new ForegroundFocusCycler();
-  const lanServer = new LanWssServer({ focusCycler });
+  const relayClient = new RelayLinkClient({ focusCycler });
   const bridge = new VokiePluginBridge({
     wsUrl,
     token,
     manifest,
-    lanServer,
+    lanServer: relayClient,
   });
 
   bridge.on("terminated", ({ code, reason }) => {
@@ -55,7 +55,7 @@ async function main() {
     await bridge.connect();
   } catch (err) {
     console.error("[rayneo-plugin] Failed to connect to Vokie Host:", err instanceof Error ? err.message : String(err));
-    await lanServer.stop();
+    await relayClient.stop();
     process.exit(1);
   }
 }

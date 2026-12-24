@@ -45,16 +45,8 @@
         justify-content: space-between;
         gap: 12px;
       }
-      .title {
-        font-size: 17px;
-        font-weight: 600;
-        margin: 0;
-      }
-      .sub {
-        color: var(--muted);
-        font-size: 13px;
-        margin: 4px 0 0;
-      }
+      .title { font-size: 17px; font-weight: 600; margin: 0; }
+      .sub { color: var(--muted); font-size: 13px; margin: 4px 0 0; }
       .pill {
         display: inline-flex;
         align-items: center;
@@ -69,24 +61,17 @@
       }
       .pill.is-idle { background: rgba(255, 255, 255, 0.08); color: var(--muted); }
       .pill.is-error { background: rgba(224, 79, 95, 0.18); color: var(--danger); }
-      .dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: currentColor;
-      }
+      .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
       .pair-grid {
         display: grid;
-        grid-template-columns: 260px 1fr;
+        grid-template-columns: 240px 1fr;
         gap: 18px;
         align-items: start;
       }
-      @media (max-width: 580px) {
-        .pair-grid { grid-template-columns: 1fr; }
-      }
+      @media (max-width: 580px) { .pair-grid { grid-template-columns: 1fr; } }
       .qr-box {
-        width: 260px;
-        height: 260px;
+        width: 240px;
+        height: 240px;
         background: #ffffff;
         border-radius: 12px;
         padding: 10px;
@@ -94,49 +79,20 @@
         place-items: center;
         overflow: hidden;
       }
-      .qr-box svg {
-        width: 100%;
-        height: 100%;
-        display: block;
-      }
-      .kv {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-      }
-      .kv-item {
-        background: var(--panel);
-        border-radius: 10px;
-        padding: 10px 12px;
-      }
-      .kv-label {
-        font-size: 12px;
-        color: var(--muted);
-        margin-bottom: 2px;
-      }
+      .qr-box svg { width: 100%; height: 100%; display: block; }
+      .kv { display: flex; flex-direction: column; gap: 10px; }
+      .kv-item { background: var(--panel); border-radius: 10px; padding: 10px 12px; }
+      .kv-label { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
       .kv-val {
         font-family: Consolas, "Cascadia Mono", monospace;
         font-size: 12px;
         word-break: break-all;
         color: var(--text);
       }
-      .row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 10px;
-        align-items: center;
-      }
-      .field {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        flex: 1 1 180px;
-      }
-      label {
-        font-size: 12px;
-        color: var(--muted);
-      }
-      input, select {
+      .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+      .field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 260px; }
+      label { font-size: 12px; color: var(--muted); }
+      input {
         height: 36px;
         padding: 0 10px;
         border-radius: 8px;
@@ -156,29 +112,11 @@
         color: #fff;
         background: var(--accent);
       }
-      button.secondary {
-        background: var(--panel);
-        border: 1px solid var(--border);
-        color: var(--text);
-      }
-      button.danger {
-        background: rgba(224, 79, 95, 0.16);
-        color: var(--danger);
-      }
-      button:disabled {
-        opacity: 0.5;
-        cursor: default;
-      }
-      .hint {
-        font-size: 12px;
-        color: var(--muted);
-        margin: 8px 0 0;
-      }
-      .msg {
-        font-size: 12px;
-        color: var(--hud);
-        min-height: 18px;
-      }
+      button.secondary { background: var(--panel); border: 1px solid var(--border); color: var(--text); }
+      button.danger { background: rgba(224, 79, 95, 0.16); color: var(--danger); }
+      button:disabled { opacity: 0.5; cursor: default; }
+      .hint { font-size: 12px; color: var(--muted); margin: 8px 0 0; }
+      .msg { font-size: 12px; color: var(--hud); min-height: 18px; }
       .msg.is-error { color: var(--danger); }
     </style>
   </head>
@@ -187,8 +125,8 @@
       <div class="card">
         <div class="head">
           <div>
-            <h1 class="title">雷鸟 iO 语音链路 · v1.1（永久配对 · 旋钮切窗口）</h1>
-            <p class="sub">本插件通过局域网加密通道接收雷鸟 iO 眼镜音频与快捷指令，并交由 Vokie 完成转写与上屏。</p>
+            <h1 class="title">雷鸟 iO 语音链路 · v2.0（免弹窗直连 · 旋钮切窗口）</h1>
+            <p class="sub">本插件通过加密中继接收雷鸟 iO 眼镜音频与窗口切换指令，手机无需关闭代理、眼镜冷启动零弹窗秒连。</p>
           </div>
           <span id="statusPill" class="pill is-idle"><span class="dot"></span><span id="statusText">读取状态中…</span></span>
         </div>
@@ -198,24 +136,24 @@
         <div class="pair-grid">
           <div>
             <div id="qrBox" class="qr-box">正在生成二维码…</div>
-            <p class="hint">打开手机雷鸟 App → 点击「扫码配对」扫描此码。</p>
+            <p class="hint">手机打开「Vokie 语音输入」扫一次即可永久绑定，以后直接从眼镜启动秒用。</p>
           </div>
           <div class="kv">
             <div class="kv-item">
-              <div class="kv-label">连接设备 / 当前会话</div>
-              <div id="deviceVal" class="kv-val">尚未连接眼镜</div>
+              <div class="kv-label">眼镜连接状态</div>
+              <div id="deviceVal" class="kv-val">等待眼镜连接</div>
             </div>
             <div class="kv-item">
-              <div class="kv-label">局域网加密地址（WSS）</div>
+              <div class="kv-label">专属房间号（Room ID）</div>
+              <div id="roomVal" class="kv-val">—</div>
+            </div>
+            <div class="kv-item">
+              <div class="kv-label">中继通道</div>
               <div id="urlVal" class="kv-val">—</div>
             </div>
-            <div class="kv-item">
-              <div class="kv-label">证书 SHA-256 指纹</div>
-              <div id="fpVal" class="kv-val">—</div>
-            </div>
             <div class="row">
-              <button id="copyJsonBtn" class="secondary" type="button">复制手动配对信息</button>
-              <button id="rotateBtn" class="danger" type="button">刷新配对码（踢出旧连接）</button>
+              <button id="copyJsonBtn" class="secondary" type="button">复制配对信息</button>
+              <button id="rotateBtn" class="danger" type="button">刷新配对码（踢出旧设备）</button>
               <button id="refreshBtn" class="secondary" type="button">刷新状态</button>
             </div>
           </div>
@@ -225,18 +163,14 @@
       <div class="card">
         <div class="row">
           <div class="field">
-            <label for="hostSelect">局域网网卡 IP（手机需与电脑在同一 Wi-Fi）</label>
-            <select id="hostSelect"></select>
-          </div>
-          <div class="field">
-            <label for="portInput">监听端口（1024–65535）</label>
-            <input id="portInput" type="number" min="1024" max="65535" value="37443" />
+            <label for="relayInput">中继服务器地址（默认即可，支持自定义私有中继）</label>
+            <input id="relayInput" type="text" value="wss://liuyisync.top/vokie-relay" />
           </div>
           <div style="align-self: flex-end">
-            <button id="saveBtn" type="button">保存并应用</button>
+            <button id="saveBtn" type="button">保存并重连</button>
           </div>
         </div>
-        <p class="hint">如手机提示连接超时，请确认 Windows 防火墙已放行上述端口，且手机与电脑处于同一局域网。</p>
+        <p class="hint">中继仅做纯内存透明转发，不保存任何语音与转写内容；无需配置防火墙端口。</p>
         <div id="feedback" class="msg"></div>
       </div>
     </div>
@@ -249,10 +183,9 @@
         const statusText = document.getElementById("statusText");
         const qrBox = document.getElementById("qrBox");
         const deviceVal = document.getElementById("deviceVal");
+        const roomVal = document.getElementById("roomVal");
         const urlVal = document.getElementById("urlVal");
-        const fpVal = document.getElementById("fpVal");
-        const hostSelect = document.getElementById("hostSelect");
-        const portInput = document.getElementById("portInput");
+        const relayInput = document.getElementById("relayInput");
         const saveBtn = document.getElementById("saveBtn");
         const rotateBtn = document.getElementById("rotateBtn");
         const refreshBtn = document.getElementById("refreshBtn");
@@ -270,11 +203,10 @@
         function mapCoreState(stateName, ext) {
           if (stateName === "recording") return { label: "正在收音推流", cls: "pill" };
           if (stateName === "connected" || (ext && ext.clientConnected)) return { label: "已连接雷鸟 iO", cls: "pill" };
-          if (stateName === "ready") return { label: "就绪 · 等待扫码配对", cls: "pill" };
-          if (stateName === "starting") return { label: "正在启动插件…", cls: "pill is-idle" };
+          if (ext && ext.relayConnected) return { label: "中继在线 · 等待眼镜", cls: "pill" };
+          if (stateName === "ready" || stateName === "starting") return { label: "正在连接中继…", cls: "pill is-idle" };
           if (stateName === "stopped") return { label: "插件已停止", cls: "pill is-idle" };
-          if (stateName === "error") return { label: "插件异常", cls: "pill is-error" };
-          return { label: stateName || "未知状态", cls: "pill is-idle" };
+          return { label: "连接异常", cls: "pill is-error" };
         }
 
         function renderState(stateObj) {
@@ -287,36 +219,26 @@
           statusText.textContent = badge.label;
 
           deviceVal.textContent = ext.clientConnected
-            ? `${ext.clientDeviceName || "RayNeo iO"}${ext.activeSessionMode ? " · " + ext.activeSessionMode : " · 空闲"}`
-            : "尚未连接眼镜";
+            ? `${ext.clientDeviceName || "RayNeo iO"}${ext.activeSessionMode ? " · " + ext.activeSessionMode : " · 就绪"}`
+            : ext.relayConnected
+              ? "中继已就绪，打开眼镜即可自动连接"
+              : "正在连接中继服务器…";
 
-          urlVal.textContent = ext.wssUrl || "—";
-          fpVal.textContent = ext.certificateSha256 || "—";
+          roomVal.textContent = ext.roomId || "—";
+          urlVal.textContent = ext.relayUrl || ext.wssUrl || "—";
+
+          if (ext.relayUrl && document.activeElement !== relayInput) {
+            relayInput.value = ext.relayUrl;
+          }
 
           if (ext.qrPayloadJson && window.VokieQrLite) {
             try {
               qrBox.innerHTML = window.VokieQrLite.renderQrSvg(ext.qrPayloadJson, { border: 4 });
-            } catch (err) {
+            } catch {
               qrBox.textContent = "二维码生成失败";
             }
           } else {
             qrBox.textContent = "插件启动后将显示配对二维码";
-          }
-
-          if (Array.isArray(ext.lanAddresses) && ext.lanAddresses.length > 0) {
-            const current = ext.advertisedHost || ext.lanAddresses[0];
-            hostSelect.innerHTML = "";
-            ext.lanAddresses.forEach((ip) => {
-              const opt = document.createElement("option");
-              opt.value = ip;
-              opt.textContent = ip;
-              if (ip === current) opt.selected = true;
-              hostSelect.appendChild(opt);
-            });
-          }
-
-          if (typeof ext.port === "number" && ext.port > 0 && document.activeElement !== portInput) {
-            portInput.value = String(ext.port);
           }
 
           if (ext.lastError) {
@@ -326,14 +248,14 @@
 
         async function refreshState() {
           if (!window.vokiePlugin || typeof window.vokiePlugin.getState !== "function") {
-            setFeedback("未检测到 Vokie 插件通信桥，请在 Vokie 插件管理页中打开。", true);
+            setFeedback("请在 Vokie 插件管理页中打开本页面。", true);
             return;
           }
           try {
             const response = await window.vokiePlugin.getState();
             renderState(response && response.state ? response.state : {});
           } catch (err) {
-            setFeedback("读取插件状态失败：" + (err && err.message ? err.message : String(err)), true);
+            setFeedback("读取状态失败：" + (err && err.message ? err.message : String(err)), true);
           }
         }
 
@@ -357,22 +279,19 @@
         }
 
         saveBtn.addEventListener("click", () => {
-          const port = Number(portInput.value);
-          if (!Number.isInteger(port) || port < 1024 || port > 65535) {
-            setFeedback("端口必须是 1024 到 65535 之间的整数。", true);
+          const url = String(relayInput.value || "").trim();
+          if (!url.startsWith("wss://") && !url.startsWith("ws://")) {
+            setFeedback("中继地址必须以 wss:// 开头。", true);
             return;
           }
-          const cfg = { port };
-          if (hostSelect.value) cfg.advertisedHost = hostSelect.value;
-          void applyConfig(cfg, "端口与网卡配置已保存并生效。");
+          void applyConfig({ relayUrl: url }, "中继地址已保存并重连。");
         });
 
         rotateBtn.addEventListener("click", () => {
+          const url = String(relayInput.value || "").trim();
           const cfg = { rotateTokenNonce: Date.now() };
-          if (hostSelect.value) cfg.advertisedHost = hostSelect.value;
-          const port = Number(portInput.value);
-          if (Number.isInteger(port) && port >= 1024 && port <= 65535) cfg.port = port;
-          void applyConfig(cfg, "配对码已刷新，旧连接已断开。");
+          if (url.startsWith("wss://") || url.startsWith("ws://")) cfg.relayUrl = url;
+          void applyConfig(cfg, "配对码已刷新，旧设备连接已失效。");
         });
 
         refreshBtn.addEventListener("click", () => {
@@ -387,9 +306,9 @@
           }
           try {
             await navigator.clipboard.writeText(lastExtensions.qrPayloadJson);
-            setFeedback("已复制手动配对 JSON，可直接粘贴核对。", false);
+            setFeedback("已复制配对信息。", false);
           } catch {
-            setFeedback("当前环境禁止自动复制，请直接手动选中上方地址与指纹。", true);
+            setFeedback("当前环境禁止自动复制，请直接扫码配对。", true);
           }
         });
 

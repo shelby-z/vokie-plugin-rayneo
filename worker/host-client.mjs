@@ -64,6 +64,15 @@ export function validatePluginConfig(config) {
     }
     parsed.advertisedHost = config.advertisedHost.trim();
   }
+  if (config.relayUrl !== undefined) {
+    if (
+      typeof config.relayUrl !== "string" ||
+      (!config.relayUrl.trim().startsWith("wss://") && !config.relayUrl.trim().startsWith("ws://"))
+    ) {
+      return { ok: false, error: "relayUrl must start with wss:// or ws://" };
+    }
+    parsed.relayUrl = config.relayUrl.trim();
+  }
   if (config.rotateTokenNonce !== undefined) {
     if (typeof config.rotateTokenNonce !== "number" || !Number.isFinite(config.rotateTokenNonce)) {
       return { ok: false, error: "rotateTokenNonce must be a finite number" };
@@ -262,11 +271,12 @@ export class VokiePluginBridge extends EventEmitter {
           });
           return;
         }
-        const { port, advertisedHost, rotateTokenNonce } = validation.parsed;
+        const { port, advertisedHost, relayUrl, rotateTokenNonce } = validation.parsed;
         try {
           await this.lanServer.reconfigure({
             port,
             advertisedHost,
+            relayUrl,
             rotateTokenNonce,
           });
           this.runtimeConfig = { ...this.runtimeConfig, ...validation.parsed };
