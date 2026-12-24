@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>RayNeo iO Voice Link</title>
+    <style>
+      :root {
+        --bg: #0f1312;
+        --card: #171d1b;
+        --panel: #1f2724;
+        --border: rgba(255, 255, 255, 0.09);
+        --text: #f3f7f5;
+        --muted: #9aa7a2;
+        --accent: #02a97b;
+        --hud: #44ff66;
+        --danger: #e04f5f;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 18px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      .wrap {
+        max-width: 720px;
+        margin: 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 16px;
+      }
+      .head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .title {
+        font-size: 17px;
+        font-weight: 600;
+        margin: 0;
+      }
+      .sub {
+        color: var(--muted);
+        font-size: 13px;
+        margin: 4px 0 0;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 12px;
+        font-weight: 500;
+        background: rgba(2, 169, 123, 0.16);
+        color: var(--hud);
+        white-space: nowrap;
+      }
+      .pill.is-idle { background: rgba(255, 255, 255, 0.08); color: var(--muted); }
+      .pill.is-error { background: rgba(224, 79, 95, 0.18); color: var(--danger); }
+      .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .pair-grid {
+        display: grid;
+        grid-template-columns: 260px 1fr;
+        gap: 18px;
+        align-items: start;
+      }
+      @media (max-width: 580px) {
+        .pair-grid { grid-template-columns: 1fr; }
+      }
+      .qr-box {
+        width: 260px;
+        height: 260px;
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 10px;
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+      }
+      .qr-box svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .kv {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .kv-item {
+        background: var(--panel);
+        border-radius: 10px;
+        padding: 10px 12px;
+      }
+      .kv-label {
+        font-size: 12px;
+        color: var(--muted);
+        margin-bottom: 2px;
+      }
+      .kv-val {
+        font-family: Consolas, "Cascadia Mono", monospace;
+        font-size: 12px;
+        word-break: break-all;
+        color: var(--text);
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        flex: 1 1 180px;
+      }
+      label {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      input, select {
+        height: 36px;
+        padding: 0 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--panel);
+        color: var(--text);
+        font: inherit;
+      }
+      button {
+        height: 36px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 9px;
+        cursor: pointer;
+        font: inherit;
+        font-weight: 500;
+        color: #fff;
+        background: var(--accent);
+      }
+      button.secondary {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        color: var(--text);
+      }
+      button.danger {
+        background: rgba(224, 79, 95, 0.16);
+        color: var(--danger);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .hint {
+        font-size: 12px;
+        color: var(--muted);
+        margin: 8px 0 0;
+      }
+      .msg {
+        font-size: 12px;
+        color: var(--hud);
+        min-height: 18px;
+      }
+      .msg.is-error { color: var(--danger); }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="card">
+        <div class="head">
+          <div>
+            <h1 class="title">雷鸟 iO 语音链路 · v1.1（永久配对 · 旋钮切窗口）</h1>
+            <p class="sub">本插件通过局域网加密通道接收雷鸟 iO 眼镜音频与快捷指令，并交由 Vokie 完成转写与上屏。</p>
+          </div>
+          <span id="statusPill" class="pill is-idle"><span class="dot"></span><span id="statusText">读取状态中…</span></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="pair-grid">
+          <div>
+            <div id="qrBox" class="qr-box">正在生成二维码…</div>
+            <p class="hint">打开手机雷鸟 App → 点击「扫码配对」扫描此码。</p>
+          </div>
+          <div class="kv">
+            <div class="kv-item">
+              <div class="kv-label">连接设备 / 当前会话</div>
+              <div id="deviceVal" class="kv-val">尚未连接眼镜</div>
+            </div>
+            <div class="kv-item">
+              <div class="kv-label">局域网加密地址（WSS）</div>
+              <div id="urlVal" class="kv-val">—</div>
+            </div>
+            <div class="kv-item">
+              <div class="kv-label">证书 SHA-256 指纹</div>
+              <div id="fpVal" class="kv-val">—</div>
+            </div>
+            <div class="row">
+              <button id="copyJsonBtn" class="secondary" type="button">复制手动配对信息</button>
+              <button id="rotateBtn" class="danger" type="button">刷新配对码（踢出旧连接）</button>
+              <button id="refreshBtn" class="secondary" type="button">刷新状态</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row">
+          <div class="field">
+            <label for="hostSelect">局域网网卡 IP（手机需与电脑在同一 Wi-Fi）</label>
+            <select id="hostSelect"></select>
+          </div>
+          <div class="field">
+            <label for="portInput">监听端口（1024–65535）</label>
+            <input id="portInput" type="number" min="1024" max="65535" value="37443" />
+          </div>
+          <div style="align-self: flex-end">
+            <button id="saveBtn" type="button">保存并应用</button>
+          </div>
+        </div>
+        <p class="hint">如手机提示连接超时，请确认 Windows 防火墙已放行上述端口，且手机与电脑处于同一局域网。</p>
+        <div id="feedback" class="msg"></div>
+      </div>
+    </div>
+
+    <script src="../assets/vokie-plugin-sdk.js"></script>
+    <script src="../assets/qrcode-lite.js"></script>
+    <script>
+      (function () {
+        const statusPill = document.getElementById("statusPill");
+        const statusText = document.getElementById("statusText");
+        const qrBox = document.getElementById("qrBox");
+        const deviceVal = document.getElementById("deviceVal");
+        const urlVal = document.getElementById("urlVal");
+        const fpVal = document.getElementById("fpVal");
+        const hostSelect = document.getElementById("hostSelect");
+        const portInput = document.getElementById("portInput");
+        const saveBtn = document.getElementById("saveBtn");
+        const rotateBtn = document.getElementById("rotateBtn");
+        const refreshBtn = document.getElementById("refreshBtn");
+        const copyJsonBtn = document.getElementById("copyJsonBtn");
+        const feedback = document.getElementById("feedback");
+
+        let lastExtensions = null;
+        let busy = false;
+
+        function setFeedback(text, isError) {
+          feedback.textContent = text || "";
+          feedback.className = isError ? "msg is-error" : "msg";
+        }
+
+        function mapCoreState(stateName, ext) {
+          if (stateName === "recording") return { label: "正在收音推流", cls: "pill" };
+          if (stateName === "connected" || (ext && ext.clientConnected)) return { label: "已连接雷鸟 iO", cls: "pill" };
+          if (stateName === "ready") return { label: "就绪 · 等待扫码配对", cls: "pill" };
+          if (stateName === "starting") return { label: "正在启动插件…", cls: "pill is-idle" };
+          if (stateName === "stopped") return { label: "插件已停止", cls: "pill is-idle" };
+          if (stateName === "error") return { label: "插件异常", cls: "pill is-error" };
+          return { label: stateName || "未知状态", cls: "pill is-idle" };
+        }
+
+        function renderState(stateObj) {
+          const core = stateObj && stateObj.state ? stateObj.state : "stopped";
+          const ext = (stateObj && stateObj.extensions) || {};
+          lastExtensions = ext;
+
+          const badge = mapCoreState(core, ext);
+          statusPill.className = badge.cls;
+          statusText.textContent = badge.label;
+
+          deviceVal.textContent = ext.clientConnected
+            ? `${ext.clientDeviceName || "RayNeo iO"}${ext.activeSessionMode ? " · " + ext.activeSessionMode : " · 空闲"}`
+            : "尚未连接眼镜";
+
+          urlVal.textContent = ext.wssUrl || "—";
+          fpVal.textContent = ext.certificateSha256 || "—";
+
+          if (ext.qrPayloadJson && window.VokieQrLite) {
+            try {
+              qrBox.innerHTML = window.VokieQrLite.renderQrSvg(ext.qrPayloadJson, { border: 4 });
+            } catch (err) {
+              qrBox.textContent = "二维码生成失败";
+            }
+          } else {
+            qrBox.textContent = "插件启动后将显示配对二维码";
+          }
+
+          if (Array.isArray(ext.lanAddresses) && ext.lanAddresses.length > 0) {
+            const current = ext.advertisedHost || ext.lanAddresses[0];
+            hostSelect.innerHTML = "";
+            ext.lanAddresses.forEach((ip) => {
+              const opt = document.createElement("option");
+              opt.value = ip;
+              opt.textContent = ip;
+              if (ip === current) opt.selected = true;
+              hostSelect.appendChild(opt);
+            });
+          }
+
+          if (typeof ext.port === "number" && ext.port > 0 && document.activeElement !== portInput) {
+            portInput.value = String(ext.port);
+          }
+
+          if (ext.lastError) {
+            setFeedback(String(ext.lastError), true);
+          }
+        }
+
+        async function refreshState() {
+          if (!window.vokiePlugin || typeof window.vokiePlugin.getState !== "function") {
+            setFeedback("未检测到 Vokie 插件通信桥，请在 Vokie 插件管理页中打开。", true);
+            return;
+          }
+          try {
+            const response = await window.vokiePlugin.getState();
+            renderState(response && response.state ? response.state : {});
+          } catch (err) {
+            setFeedback("读取插件状态失败：" + (err && err.message ? err.message : String(err)), true);
+          }
+        }
+
+        async function applyConfig(nextCfg, okMsg) {
+          if (busy) return;
+          busy = true;
+          saveBtn.disabled = true;
+          rotateBtn.disabled = true;
+          setFeedback("正在应用配置…", false);
+          try {
+            await window.vokiePlugin.configure(nextCfg);
+            setFeedback(okMsg, false);
+            await refreshState();
+          } catch (err) {
+            setFeedback("配置未生效：" + (err && err.message ? err.message : String(err)), true);
+          } finally {
+            busy = false;
+            saveBtn.disabled = false;
+            rotateBtn.disabled = false;
+          }
+        }
+
+        saveBtn.addEventListener("click", () => {
+          const port = Number(portInput.value);
+          if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+            setFeedback("端口必须是 1024 到 65535 之间的整数。", true);
+            return;
+          }
+          const cfg = { port };
+          if (hostSelect.value) cfg.advertisedHost = hostSelect.value;
+          void applyConfig(cfg, "端口与网卡配置已保存并生效。");
+        });
+
+        rotateBtn.addEventListener("click", () => {
+          const cfg = { rotateTokenNonce: Date.now() };
+          if (hostSelect.value) cfg.advertisedHost = hostSelect.value;
+          const port = Number(portInput.value);
+          if (Number.isInteger(port) && port >= 1024 && port <= 65535) cfg.port = port;
+          void applyConfig(cfg, "配对码已刷新，旧连接已断开。");
+        });
+
+        refreshBtn.addEventListener("click", () => {
+          setFeedback("", false);
+          void refreshState();
+        });
+
+        copyJsonBtn.addEventListener("click", async () => {
+          if (!lastExtensions || !lastExtensions.qrPayloadJson) {
+            setFeedback("当前没有可复制的配对信息。", true);
+            return;
+          }
+          try {
+            await navigator.clipboard.writeText(lastExtensions.qrPayloadJson);
+            setFeedback("已复制手动配对 JSON，可直接粘贴核对。", false);
+          } catch {
+            setFeedback("当前环境禁止自动复制，请直接手动选中上方地址与指纹。", true);
+          }
+        });
+
+        void refreshState();
+        window.setInterval(() => {
+          if (!busy) void refreshState();
+        }, 4000);
+      })();
+    </script>
+  </body>
+</html>
